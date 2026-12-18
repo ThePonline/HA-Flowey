@@ -360,6 +360,10 @@ export const EN: Record<string, string> = {
 
   // Entity groups
   "Geen ruimte": "No area",
+  "Overig": "Other",
+  "Ruimte": "Room",
+  "{count} flows": "{count} flows",
+  "Sleep een flow hierheen": "Drag a flow here",
   "Thuis": "Home",
   "Personen": "People",
   "Zones": "Zones",

@@ -88,6 +88,8 @@ export interface FlowSettings {
   shown_entities?: string[];
   /** Automations and scripts seen in the last scan, to spot new ones. */
   scanned_entities?: string[];
+  /** Room chosen by dragging a flow: flow id -> area id ("" = no room). Others follow their devices. */
+  flow_areas?: Record<string, string>;
 }
 
 export const getSettings = (hass: Hass) =>

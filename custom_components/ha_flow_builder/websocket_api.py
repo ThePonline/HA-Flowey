@@ -97,6 +97,9 @@ SETTINGS_SCHEMA = vol.Schema(
         # Automations and scripts (entity_ids) shown in the overview, and those seen in the last scan.
         vol.Optional("shown_entities"): [cv.entity_id],
         vol.Optional("scanned_entities"): [cv.entity_id],
+        # Room chosen by dragging a flow in the overview: flow id -> area id ("" = no room).
+        # Flows without an entry follow the rooms of their devices.
+        vol.Optional("flow_areas"): {cv.string: vol.Any("", cv.string)},
     }
 )
 

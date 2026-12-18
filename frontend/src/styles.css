@@ -115,6 +115,17 @@ ha-flow-builder-panel { display: block; height: 100%; }
 .flowey .flow-tile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: auto; }
 .flowey .flow-tile-actions .switch { flex: 1; }
 
+/* Overview grouped by room ----------------------------------------------- */
+.flowey .room-section { margin-bottom: 28px; padding: 6px 10px 10px; border-radius: 18px; border: 2px dashed transparent; }
+.flowey .room-head { font-size: 18px; margin: 0 0 12px; }
+.flowey .room-empty { padding: 18px; text-align: center; border-radius: 14px; border: 2px dashed var(--fl-divider); }
+.flowey .room-section.drop-target { border-color: var(--fl-primary); background: color-mix(in srgb, var(--fl-primary) 8%, transparent); }
+.flowey .flow-tile[draggable="true"] { cursor: grab; }
+.flowey .flow-tile.dragging { opacity: 0.45; }
+/* Drag and drop needs a mouse; touch screens get a room list on each tile instead. */
+.flowey .room-select { display: none; max-width: 100%; }
+@media (hover: none) { .flowey .room-select { display: block; flex-basis: 100%; } }
+
 /* Editor layout ---------------------------------------------------------- */
 .flowey .editor { display: flex; flex-direction: column; height: 100vh; }
 .flowey .toolbar {
