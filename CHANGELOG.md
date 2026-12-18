@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-18
+
 ### Added
 - **Overview grouped by room**: flows are shown under the room (area) of their devices, like in Home Assistant. The room follows the cards: the area most devices, lights or targets in the flow belong to (a tie goes to the trigger). Flows without any room are listed under *Overig*.
 - **Drag a flow to another room**: drag a tile onto a room (empty rooms appear while dragging); the choice is saved. Dropping it back on its automatic room makes it follow its devices again. On touch screens, where dragging does not work, every tile has a room list instead.
@@ -72,7 +74,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - First public version: a canvas editor with device, entity, time, sun, weather and presence triggers and conditions, and light, notify, webhook, service and delay actions.
 - Flows are saved as regular automations in `automations.yaml`, with autosave, Dutch/English texts and detection of external YAML edits.
 
-[Unreleased]: https://github.com/ThePonline/HA-Flowey/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/ThePonline/HA-Flowey/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/ThePonline/HA-Flowey/releases/tag/v0.15.0
 [0.14.0]: https://github.com/ThePonline/HA-Flowey/releases/tag/v0.14.0
 [0.13.0]: https://github.com/ThePonline/HA-Flowey/releases/tag/v0.13.0
 [0.12.0]: https://github.com/ThePonline/HA-Flowey/releases/tag/v0.12.0
