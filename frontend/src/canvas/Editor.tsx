@@ -14,7 +14,7 @@ import {
 } from "@xyflow/react";
 import { stringify } from "yaml";
 import { errorMessage, findAutomationEntity, navigate, triggerAutomation } from "../api/ha";
-import { automationId, compileFlow, hashConfig, stableStringify } from "../compiler/compile";
+import { flowAutomationId, compileFlow, hashConfig, stableStringify } from "../compiler/compile";
 import type { CompileIssue, FlowEdge, FlowMode, FlowNode, FlowRecord } from "../compiler/types";
 import { IssuesContext, toast, useHass } from "../context";
 import { applyEnabled, ExternalChange, publishFlow, saveDraft } from "../flowActions";
@@ -108,7 +108,7 @@ function EditorInner({ flow: initial, narrow, onBack, onSaved }: Props) {
   const flowIssues = result.errors.filter(issue => !issue.nodeId);
 
   const selectedNode = graph.nodes.find(node => node.id === selectedId);
-  const entity = findAutomationEntity(hass, automationId(saved.id));
+  const entity = findAutomationEntity(hass, flowAutomationId(saved));
 
   // -------------------------------------------------------------------------
   // Graph editing
@@ -335,7 +335,7 @@ function EditorInner({ flow: initial, narrow, onBack, onSaved }: Props) {
   const test = async () => {
     if (needsTriggerChoice) return setTestMenu(!testMenu);
     await flush();
-    const automation = findAutomationEntity(hassRef.current, automationId(saved.id));
+    const automation = findAutomationEntity(hassRef.current, flowAutomationId(saved));
     if (!automation) return toast(root.current, t("Deze flow is nog niet actief. Maak hem eerst compleet."));
     try {
       await triggerAutomation(hassRef.current, automation.entity_id);
@@ -345,7 +345,7 @@ function EditorInner({ flow: initial, narrow, onBack, onSaved }: Props) {
     }
   };
 
-  const openTraces = () => navigate(`/config/automation/trace/${automationId(saved.id)}`);
+  const openTraces = () => navigate(`/config/automation/trace/${flowAutomationId(saved)}`);
 
   const back = async () => {
     await flush();

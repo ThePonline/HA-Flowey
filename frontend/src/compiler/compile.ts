@@ -33,6 +33,12 @@ export const MANAGED_MARKER = "Beheerd door Flowey — bewerk deze flow visueel 
 
 export const automationId = (flowId: string) => `${AUTOMATION_ID_PREFIX}${flowId}`;
 
+/** The automation id a flow publishes to: its own for converted automations, otherwise flowey_<id>. */
+export const flowAutomationId = (flow: Pick<FlowRecord, "id" | "automation_id">) => flow.automation_id || automationId(flow.id);
+
+/** Keys the compiler writes itself; extra options never override them. */
+const MANAGED_KEYS = new Set(["id", "alias", "description", "mode", "triggers", "conditions", "actions", "trigger", "condition", "action"]);
+
 const WEBHOOK_ID_RE = /^[A-Za-z0-9_-]+$/;
 const OFFSET_RE = /^[+-]?\d{1,2}:\d{2}(:\d{2})?$/;
 const TIME_RE = /^\d{1,2}:\d{2}(:\d{2})?$/;
@@ -195,11 +201,13 @@ export function compileFlow(flow: FlowRecord): CompileResult {
   if (triggerNodes.length === 0) errors.push({ message: "Voeg minstens één trigger toe (ALS…)." });
   else if (actions.length === 0 && errors.length === 0) errors.push({ message: "Verbind de trigger met minstens één actie (DAN…)." });
 
+  const extra = Object.fromEntries(Object.entries(flow.ha_extra ?? {}).filter(([key]) => !MANAGED_KEYS.has(key)));
   const config: AutomationConfig = {
-    id: automationId(flow.id),
+    id: flowAutomationId(flow),
     alias: flow.name,
-    description: MANAGED_MARKER,
+    description: flow.description?.trim() ? `${MANAGED_MARKER}\n\n${flow.description.trim()}` : MANAGED_MARKER,
     mode: flow.mode,
+    ...extra,
     triggers,
     conditions: [],
     actions,
@@ -238,6 +246,12 @@ function validateStructure(
 function triggerStep(nodeId: string, data: TriggerData, errors: CompileIssue[]): HaStep | null {
   const fail = (message: string) => (errors.push({ nodeId, message }), null);
   switch (data.kind) {
+    case "yaml": {
+      const step = yamlStep(data.step);
+      if (!step || !("trigger" in step || "platform" in step)) return fail("Vul een trigger in YAML in (met trigger: …).");
+      // An id in the YAML wins (HA allows the same id on several triggers).
+      return { id: nodeId, ...step };
+    }
     case "device": {
       const card = deviceCard(nodeId, data, errors);
       if (!card) return null;
@@ -340,6 +354,11 @@ function weatherStep(type: "trigger" | "condition", data: WeatherData, fail: (me
 function conditionStep(nodeId: string, data: ConditionData, errors: CompileIssue[]): HaStep | null {
   const fail = (message: string) => (errors.push({ nodeId, message }), null);
   switch (data.kind) {
+    case "yaml": {
+      const step = yamlStep(data.step);
+      if (!step || !("condition" in step)) return fail("Vul een voorwaarde in YAML in (met condition: …).");
+      return step;
+    }
     case "device":
       return deviceCard(nodeId, data, errors);
     case "state":
@@ -412,6 +431,8 @@ function conditionStep(nodeId: string, data: ConditionData, errors: CompileIssue
 function actionStep(nodeId: string, data: ActionData, errors: CompileIssue[]): HaStep | null {
   const fail = (message: string) => (errors.push({ nodeId, message }), null);
   switch (data.kind) {
+    case "yaml":
+      return yamlStep(data.step) ?? fail("Vul een actie in YAML in.");
     case "device":
       return deviceCard(nodeId, data, errors);
     case "service": {
@@ -597,6 +618,11 @@ function normalizeOffset(value: string | undefined): string | undefined {
   const sign = value.startsWith("-") ? "-" : "";
   const time = fullTime(value.replace(/^[+-]/, ""));
   return time === "00:00:00" ? undefined : `${sign}${time}`;
+}
+
+/** A YAML card's step if it is a non-empty mapping. */
+function yamlStep(step: unknown): HaStep | null {
+  return step && typeof step === "object" && !Array.isArray(step) && Object.keys(step).length ? { ...(step as HaStep) } : null;
 }
 
 function clean<T extends Record<string, unknown>>(value: T): Record<string, unknown> {

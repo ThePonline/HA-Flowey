@@ -53,8 +53,15 @@ interface ZoneRef {
 export type PresenceEvent = "arrive" | "leave" | "first_arrive" | "last_leave";
 export type PresenceCheck = "someone" | "nobody" | "persons_in" | "persons_not_in";
 
+/** A step in Home Assistant's own YAML, for anything without a card (e.g. from a converted automation). */
+export interface YamlStepData {
+  kind: "yaml";
+  step?: unknown;
+}
+
 export type TriggerData =
   | DeviceNodeData
+  | YamlStepData
   | WeatherData
   | ({ kind: "presence"; event?: PresenceEvent; persons?: string[] } & ZoneRef)
   | WebhookTriggerData
@@ -66,6 +73,7 @@ export type TriggerData =
 
 export type ConditionData =
   | DeviceNodeData
+  | YamlStepData
   | { kind: "timer"; entity_id?: string; check?: "running" | "not_running" }
   | WeatherData
   | ({ kind: "presence"; check?: PresenceCheck; persons?: string[] } & ZoneRef)
@@ -82,6 +90,7 @@ export type ConditionData =
 
 export type ActionData =
   | DeviceNodeData
+  | YamlStepData
   | {
       kind: "service";
       service?: string;
@@ -222,6 +231,17 @@ export interface FlowRecord {
   graph: FlowGraph;
   /** Hash of the automation config last written by this app; null = never published. */
   config_hash: string | null;
+  /**
+   * Set for flows converted from an existing automation: they keep its id, so the entity_id,
+   * traces and references from dashboards or scripts stay the same.
+   */
+  automation_id?: string;
+  /** Published after the managed-by marker (e.g. the description of a converted automation). */
+  description?: string;
+  /** Automation options without a card (variables, max, trace, …), published as they are. */
+  ha_extra?: Record<string, unknown>;
+  /** The automation as it was before it was converted, for "restore original". */
+  imported?: { config: Record<string, unknown>; at: string };
   created?: string;
   updated?: string;
 }
@@ -229,6 +249,7 @@ export interface FlowRecord {
 export type HaStep = Record<string, unknown>;
 
 export interface AutomationConfig {
+  [option: string]: unknown;
   id: string;
   alias: string;
   description: string;

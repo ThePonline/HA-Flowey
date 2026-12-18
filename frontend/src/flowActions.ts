@@ -10,7 +10,7 @@ import {
   type Hass,
   type TraceSummary,
 } from "./api/ha";
-import { automationId, compileFlow, hashConfig } from "./compiler/compile";
+import { flowAutomationId, compileFlow, hashConfig } from "./compiler/compile";
 import type { AutomationConfig, CompileIssue, FlowRecord } from "./compiler/types";
 
 export type FlowStatus = "draft" | "enabled" | "disabled" | "modified" | "unpublished" | "missing" | "loading";
@@ -36,7 +36,7 @@ export function flowStatus(hass: Hass, flow: FlowRecord, remote: AutomationConfi
   if (hashConfig(remote) !== flow.config_hash) return "modified";
   // Canvas saved with changes that were not (yet) valid enough to publish.
   if (hashConfig(compileFlow(flow).config) !== flow.config_hash) return "unpublished";
-  const entity = findAutomationEntity(hass, automationId(flow.id));
+  const entity = findAutomationEntity(hass, flowAutomationId(flow));
   if (!entity) return "loading";
   return entity.state === "off" ? "disabled" : "enabled";
 }
@@ -91,7 +91,7 @@ export const saveDraft = (hass: Hass, flow: FlowRecord) => saveFlow(hass, flow);
 export async function applyEnabled(getHass: () => Hass, flow: FlowRecord): Promise<void> {
   // The config API reloads automations before responding, but the entity can take a
   // moment to show up in hass.states; wait briefly for it.
-  const id = automationId(flow.id);
+  const id = flowAutomationId(flow);
   for (let attempt = 0; attempt < 20; attempt++) {
     const entity = findAutomationEntity(getHass(), id);
     if (entity) {
@@ -103,7 +103,7 @@ export async function applyEnabled(getHass: () => Hass, flow: FlowRecord): Promi
 }
 
 export async function removeFlow(hass: Hass, flow: FlowRecord): Promise<void> {
-  if (flow.config_hash !== null) await deleteAutomationConfig(hass, automationId(flow.id));
+  if (flow.config_hash !== null) await deleteAutomationConfig(hass, flowAutomationId(flow));
   await deleteFlowRecord(hass, flow.id);
 }
 

@@ -43,6 +43,11 @@ FLOW_SCHEMA = vol.Schema(
             vol.Required("edges"): [EDGE_SCHEMA],
         },
         vol.Required("config_hash"): vol.Any(None, cv.string),
+        # Flows converted from an existing automation keep its id (and so its entity_id).
+        vol.Optional("automation_id"): vol.All(cv.string, vol.Length(min=1)),
+        vol.Optional("description"): cv.string,
+        vol.Optional("ha_extra"): dict,
+        vol.Optional("imported"): {vol.Required("config"): dict, vol.Required("at"): cv.string},
     }
 )
 
@@ -86,7 +91,14 @@ async def ws_delete_flow(hass: HomeAssistant, connection: websocket_api.ActiveCo
     connection.send_result(msg["id"], {"ok": True})
 
 
-SETTINGS_SCHEMA = vol.Schema({vol.Optional("language"): vol.In(["auto", "nl", "en"])})
+SETTINGS_SCHEMA = vol.Schema(
+    {
+        vol.Optional("language"): vol.In(["auto", "nl", "en"]),
+        # Automations and scripts (entity_ids) shown in the overview, and those seen in the last scan.
+        vol.Optional("shown_entities"): [cv.entity_id],
+        vol.Optional("scanned_entities"): [cv.entity_id],
+    }
+)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "ha_flow_builder/settings/get"})

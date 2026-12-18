@@ -16,7 +16,7 @@ import {
   triggerAutomation,
   type TraceSummary,
 } from "./api/ha";
-import { automationId } from "./compiler/compile";
+import { flowAutomationId } from "./compiler/compile";
 import type { AutomationConfig, FlowNode, FlowRecord } from "./compiler/types";
 import { Editor } from "./canvas/Editor";
 import { duplicateFlow, newFlow } from "./canvas/graph";
@@ -27,6 +27,9 @@ import { compileFlow } from "./compiler/compile";
 import { catalogItem, describeNodeLine } from "./nodes/catalog";
 import { useCardLabel } from "./nodes/useCardLabel";
 import { RemotesPage } from "./remotes/RemotesPage";
+import { ImportPage } from "./import/ImportPage";
+import { ExternalSections } from "./overview/ExternalSections";
+import { restoreOriginal, scriptEntities, unmanagedAutomations } from "./importAutomations";
 
 export function App({ narrow }: { narrow: boolean }) {
   const hass = useHass();
@@ -74,6 +77,10 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<FlowRecord | null>(null);
   const [remotesOpen, setRemotesOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  /** Automations and scripts from HA shown in the overview, and those seen in the last scan. */
+  const [shown, setShown] = useState<string[]>([]);
+  const [scanned, setScanned] = useState<string[] | null>(null);
   const [runs, setRuns] = useState<Record<string, TraceSummary>>({});
 
   // Last run per flow; refreshed regularly while the overview is open.
@@ -87,11 +94,13 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
 
   const load = useCallback(async () => {
     try {
-      const list = await listFlows(hass);
+      const [list, settings] = await Promise.all([listFlows(hass), getSettings(hass)]);
       setFlows(list.sort((a, b) => a.name.localeCompare(b.name)));
+      setShown(settings.shown_entities ?? []);
+      setScanned(settings.scanned_entities ?? []);
       setError("");
       const configs = await Promise.all(
-        list.map(async flow => [flow.id, flow.config_hash === null ? null : await getAutomationConfig(hass, automationId(flow.id))] as const),
+        list.map(async flow => [flow.id, flow.config_hash === null ? null : await getAutomationConfig(hass, flowAutomationId(flow))] as const),
       );
       const remoteById: Record<string, AutomationConfig | null> = Object.fromEntries(configs);
       setRemote(remoteById);
@@ -118,6 +127,15 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
 
   if (remotesOpen) return <RemotesPage narrow={narrow} onBack={() => setRemotesOpen(false)} />;
 
+  if (importOpen) {
+    return (
+      <ImportPage flows={flows ?? []} narrow={narrow} onBack={() => {
+        setImportOpen(false);
+        load();
+      }} />
+    );
+  }
+
   if (editing) {
     return (
       <Editor
@@ -135,7 +153,7 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
   }
 
   const toggle = async (flow: FlowRecord) => {
-    const entity = findAutomationEntity(hass, automationId(flow.id));
+    const entity = findAutomationEntity(hass, flowAutomationId(flow));
     const enabled = !flow.enabled;
     try {
       if (entity) await setAutomationEnabled(hass, entity.entity_id, enabled);
@@ -147,7 +165,7 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
   };
 
   const run = async (flow: FlowRecord) => {
-    const entity = findAutomationEntity(hass, automationId(flow.id));
+    const entity = findAutomationEntity(hass, flowAutomationId(flow));
     if (!entity) return toast(root.current, t("Deze flow is nog niet actief in Home Assistant."));
     try {
       await triggerAutomation(hass, entity.entity_id);
@@ -169,6 +187,38 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
       toast(root.current, t("Dupliceren mislukt: {error}", { error: errorMessage(err) }));
     }
   };
+
+  /** Puts back the automation as it was before it was converted, and removes the flow. */
+  const restore = async (flow: FlowRecord) => {
+    if (!window.confirm(t("\"{name}\" terugzetten naar de oorspronkelijke automation? Wijzigingen die je in Flowey hebt gemaakt gaan verloren.", { name: flow.name }))) return;
+    try {
+      await restoreOriginal(hass, flow);
+      const entityId = Object.values(hass.states).find(state => state.entity_id.startsWith("automation.") && String(state.attributes.id) === flowAutomationId(flow))?.entity_id;
+      if (entityId) await showEntities([...shown, entityId]);
+      setFlows(current => current!.filter(f => f.id !== flow.id));
+      toast(root.current, t("\"{name}\" is teruggezet.", { name: flow.name }));
+    } catch (err) {
+      toast(root.current, t("Terugzetten mislukt: {error}", { error: errorMessage(err) }));
+    }
+  };
+
+  const showEntities = async (entityIds: string[]) => {
+    const next = [...new Set(entityIds)];
+    setShown(next);
+    await saveSettings(hass, { shown_entities: next }).catch(err =>
+      toast(root.current, t("Wijzigen mislukt: {error}", { error: errorMessage(err) })));
+  };
+
+  // Automations and scripts in HA that the last scan did not see yet.
+  const newExternal = flows && scanned
+    ? [...unmanagedAutomations(hass, flows), ...scriptEntities(hass)].filter(state => !scanned.includes(state.entity_id)).length
+    : 0;
+  const importButton = (
+    <button type="button" className="btn secondary" onClick={() => setImportOpen(true)}>
+      📥 {t("Bestaande automations omzetten naar Flowey")}
+      {scanned?.length && newExternal ? ` (${t("{count} nieuw", { count: newExternal })})` : ""}
+    </button>
+  );
 
   const remove = async (flow: FlowRecord) => {
     if (!window.confirm(t("\"{name}\" verwijderen? De bijbehorende automation wordt ook verwijderd.", { name: flow.name }))) return;
@@ -199,6 +249,7 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
           <option value="nl">Nederlands</option>
           <option value="en">English</option>
         </select>
+        {importButton}
         {hasBroadlinkRemote(hass) && (
           <button type="button" className="btn secondary" onClick={() => setRemotesOpen(true)}>📡 {t("Afstandsbediening")}</button>
         )}
@@ -212,7 +263,10 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
           <div className="big">⚡</div>
           <h2>{t("Maak je eerste flow")}</h2>
           <p>{t("Kies wat de flow start (ALS), voeg eventueel voorwaarden toe (EN) en bepaal wat er gebeurt (DAN).")}</p>
-          <button type="button" className="btn" onClick={() => setEditing(newFlow(t("Nieuwe flow")))}>＋ {t("Nieuwe flow")}</button>
+          <div className="empty-actions">
+            <button type="button" className="btn" onClick={() => setEditing(newFlow(t("Nieuwe flow")))}>＋ {t("Nieuwe flow")}</button>
+            {importButton}
+          </div>
         </div>
       )}
 
@@ -234,7 +288,7 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
               <div className="muted small">
                 {t("{count} kaarten", { count: flow.graph.nodes.length })}
                 {" · "}
-                <LastRun run={runs[automationId(flow.id)]} lang={lang} />
+                <LastRun run={runs[flowAutomationId(flow)]} lang={lang} />
               </div>
               <div className="flow-tile-actions" onClick={event => event.stopPropagation()}>
                 <label className="switch">
@@ -245,15 +299,24 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
                   disabled={status === "draft" || status === "missing"}>▶ {t("Test")}</button>
                 {flow.config_hash !== null && (
                   <button type="button" className="icon-btn" title={t("Traces")}
-                    onClick={() => navigate(`/config/automation/trace/${automationId(flow.id)}`)}>🔍</button>
+                    onClick={() => navigate(`/config/automation/trace/${flowAutomationId(flow)}`)}>🔍</button>
                 )}
                 <button type="button" className="icon-btn" title={t("Dupliceren")} onClick={() => void copy(flow)}>⧉</button>
+                {flow.imported && (
+                  <button type="button" className="icon-btn" title={t("Oorspronkelijke automation terugzetten")} onClick={() => void restore(flow)}>↩</button>
+                )}
                 <button type="button" className="icon-btn danger" title={t("Verwijderen")} onClick={() => remove(flow)}>🗑</button>
               </div>
             </article>
           );
         })}
       </div>
+
+      {flows && (
+        <ExternalSections flows={flows} shown={shown} runs={runs}
+          onHide={entityId => void showEntities(shown.filter(id => id !== entityId))}
+          onConverted={flow => setFlows(current => [...(current ?? []), flow].sort((a, b) => a.name.localeCompare(b.name)))} />
+      )}
     </div>
   );
 }

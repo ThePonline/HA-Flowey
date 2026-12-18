@@ -72,18 +72,28 @@ export const saveFlow = (hass: Hass, flow: FlowRecord) =>
         mode: flow.mode,
         graph: flow.graph,
         config_hash: flow.config_hash,
+        // Only set for flows converted from an existing automation.
+        ...Object.fromEntries(
+          (["automation_id", "description", "ha_extra", "imported"] as const)
+            .filter(key => flow[key] !== undefined)
+            .map(key => [key, flow[key]]),
+        ),
       },
     })
     .then(r => r.flow);
 
 export interface FlowSettings {
   language: LangSetting;
+  /** Automations and scripts (entity_ids) from Home Assistant shown in the overview. */
+  shown_entities?: string[];
+  /** Automations and scripts seen in the last scan, to spot new ones. */
+  scanned_entities?: string[];
 }
 
 export const getSettings = (hass: Hass) =>
   hass.callWS<{ settings: FlowSettings }>({ type: "ha_flow_builder/settings/get" }).then(r => r.settings);
 
-export const saveSettings = (hass: Hass, settings: FlowSettings) =>
+export const saveSettings = (hass: Hass, settings: Partial<FlowSettings>) =>
   hass.callWS<{ settings: FlowSettings }>({ type: "ha_flow_builder/settings/set", settings }).then(r => r.settings);
 
 export const deleteFlowRecord = (hass: Hass, flowId: string) =>
@@ -112,6 +122,20 @@ export async function deleteAutomationConfig(hass: Hass, id: string): Promise<vo
     if (errorStatus(error) !== 404) throw error;
   }
 }
+
+/**
+ * The config of any automation entity, also one from a YAML package that the config API
+ * cannot edit. Null when HA has no config for it.
+ */
+export async function getAutomationEntityConfig(hass: Hass, entityId: string): Promise<Record<string, any> | null> {
+  try {
+    return (await hass.callWS<{ config: Record<string, any> }>({ type: "automation/config", entity_id: entityId })).config;
+  } catch {
+    return null;
+  }
+}
+
+export const runScript = (hass: Hass, entityId: string) => hass.callService("script", "turn_on", { entity_id: entityId });
 
 /** Automation entities expose their config id as the `id` attribute. */
 export const findAutomationEntity = (hass: Hass, automationId: string): HassEntityState | undefined =>

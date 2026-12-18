@@ -93,8 +93,8 @@ ha-flow-builder-panel { display: block; height: 100%; }
 
 /* Overview --------------------------------------------------------------- */
 .flowey .page { max-width: 1200px; margin: 0 auto; padding: 24px; }
-.flowey .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
-.flowey .page-head > div { flex: 1; }
+.flowey .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 24px; }
+.flowey .page-head > div { flex: 1 1 320px; min-width: 0; }
 .flowey .page-head h1 { font-size: 28px; }
 .flowey .page-head .language { width: auto; flex: none; }
 .flowey .empty {
@@ -112,7 +112,7 @@ ha-flow-builder-panel { display: block; height: 100%; }
 .flowey .flow-tile-head { display: flex; align-items: flex-start; gap: 8px; }
 .flowey .flow-tile-head h2 { flex: 1; font-size: 17px; }
 .flowey .flow-tile-triggers { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.flowey .flow-tile-actions { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+.flowey .flow-tile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: auto; }
 .flowey .flow-tile-actions .switch { flex: 1; }
 
 /* Editor layout ---------------------------------------------------------- */
@@ -324,4 +324,31 @@ ha-flow-builder-panel { display: block; height: 100%; }
 @media (max-width: 800px) {
   .flowey .remote-layout { grid-template-columns: minmax(0, 1fr); }
   .flowey .page-head { flex-wrap: wrap; }
+}
+
+/* Existing automations and scripts ---------------------------------------- */
+.flowey .empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.flowey .external-section { margin-top: 32px; }
+.flowey .external-section > h2 { font-size: 18px; margin-bottom: 12px; }
+.flowey .flow-tile.external { border-top-color: var(--fl-divider); cursor: default; }
+.flowey .flow-tile.external:hover { outline: none; }
+.flowey .flow-tile.script { border-top-color: var(--fl-condition); }
+.flowey .flow-tile .spacer { flex: 1; }
+.flowey .scan-summary { margin-bottom: 12px; }
+.flowey .scan-summary p { margin: 6px 0 0; }
+.flowey .scan-bulk { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.flowey .scan-list { margin-bottom: 16px; }
+.flowey .scan-row {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) 200px; gap: 4px 16px; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid var(--fl-divider);
+}
+.flowey .scan-row:last-child { border-bottom: 0; }
+.flowey .scan-name, .flowey .scan-status { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.flowey .scan-status .badge { align-self: flex-start; }
+.flowey .scan-outcome { grid-column: 1 / -1; margin: 0; }
+.flowey .badge.scan-full { background: var(--fl-trigger); color: #fff; }
+.flowey .badge.scan-partial { background: var(--fl-action); color: #fff; }
+.flowey .scan-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+@media (max-width: 800px) {
+  .flowey .scan-row { grid-template-columns: minmax(0, 1fr); }
 }
