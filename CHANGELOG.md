@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Added
+- **Convert existing automations**: the button *Bestaande automations omzetten naar Flowey* scans all automations and scripts that live in Home Assistant itself. Per automation you choose: convert it into an editable flow, only show it in the overview, or hide it. The scan shows which automations convert fully, which partly, and which can only be shown (e.g. automations in a YAML package without an id). The button shows how many new automations or scripts appeared since the last scan.
+- A converted flow keeps the automation's id, so its entity_id, traces and references from dashboards or scripts stay the same. Its mode, description and options such as `variables` or `max` are kept. Steps without a card (e.g. `event`, `scene`, a `choose` with templates) become **YAML cards**, so nothing is lost. A `choose` becomes if/else cards, and steps after an if/else are placed in every branch, so the same steps run in the same order.
+- **Restore original** (↩ on a converted flow) puts the automation back exactly as it was before converting.
+- **Other automations and scripts in the overview**: shown automations can be switched on/off, tested, opened in HA, converted or hidden; scripts can be started and opened in HA.
+- **YAML cards** (*Eigen YAML*) for triggers, conditions and actions, also for adding anything Flowey has no card for.
+
 ## [0.14.0] - 2026-10-15
 
 ### Added

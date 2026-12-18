@@ -106,3 +106,34 @@ async def test_commands_require_admin(
 
     assert response["success"] is False
     assert response["error"]["code"] == "unauthorized"
+
+
+async def test_save_keeps_converted_automation_fields(hass: HomeAssistant, hass_ws_client: Any) -> None:
+    original = {"id": "1700", "alias": "Bijkeuken", "triggers": [], "actions": []}
+    flow = make_flow(
+        automation_id="1700",
+        description="Lamp aan bij beweging",
+        ha_extra={"max": 5},
+        imported={"config": original, "at": "2026-10-18T12:00:00+00:00"},
+    )
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "ha_flow_builder/flows/save", "flow": flow})
+    saved = (await client.receive_json())["result"]["flow"]
+
+    assert saved["automation_id"] == "1700"
+    assert saved["ha_extra"] == {"max": 5}
+    assert saved["imported"]["config"] == original
+
+
+async def test_settings_keep_shown_entities(hass: HomeAssistant, hass_ws_client: Any) -> None:
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": "ha_flow_builder/settings/set",
+            "settings": {"shown_entities": ["automation.a", "script.b"], "scanned_entities": ["automation.a"]},
+        }
+    )
+    settings = (await client.receive_json())["result"]["settings"]
+
+    assert settings["shown_entities"] == ["automation.a", "script.b"]
+    assert settings["language"] == "auto"

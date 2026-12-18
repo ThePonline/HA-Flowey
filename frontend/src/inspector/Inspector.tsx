@@ -195,6 +195,10 @@ function KindForm({ type, data, set }: { type: FlowNode["type"]; data: Data; set
       return <ServiceForm data={data} set={set} />;
     case "action:delay":
       return <Field label="Wacht"><DurationInput value={data} onChange={value => set(value)} /></Field>;
+    case "trigger:yaml":
+    case "condition:yaml":
+    case "action:yaml":
+      return <YamlStepForm type={type} data={data} set={set} />;
   }
   return <p className="muted">{t("Onbekend kaarttype \"{kind}\".", { kind: data.kind })}</p>;
 }
@@ -1063,6 +1067,41 @@ function ServiceForm({ data, set }: { data: Data; set: (patch: Data) => void }) 
         <div className="banner">{t("Tip: gebruik de kaart Webhook (onder Dan…). Daar kun je de Homey-URL plakken en direct testen.")}</div>
       )}
       <DataEditor value={data.data} fields={Object.keys(fields)} onChange={value => set({ data: value })} />
+    </>
+  );
+}
+
+const YAML_EXAMPLES = {
+  trigger: "trigger: state\nentity_id: binary_sensor.voordeur\nto: \"on\"",
+  condition: "condition: template\nvalue_template: \"{{ is_state('sun.sun', 'below_horizon') }}\"",
+  action: "action: scene.turn_on\ntarget:\n  entity_id: scene.avond",
+};
+
+/** One step in Home Assistant's own YAML; only a valid mapping is applied. */
+function YamlStepForm({ type, data, set }: { type: FlowNode["type"]; data: Data; set: (patch: Data) => void }) {
+  const t = useT();
+  const [text, setText] = useState(() => (data.step === undefined ? "" : stringify(data.step).trimEnd()));
+  let error = "";
+  let parsed: unknown;
+  try {
+    parsed = text.trim() ? parse(text) : undefined;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) error = t("Gebruik regels in de vorm 'veld: waarde' (één stap, geen lijst).");
+  } catch (err) {
+    error = err instanceof Error ? err.message : String(err);
+  }
+
+  return (
+    <>
+      <p className="muted">
+        {t("Voor alles waarvoor Flowey (nog) geen kaart heeft. Schrijf de stap zoals in Home Assistant's YAML; Flowey neemt hem ongewijzigd over.")}
+      </p>
+      <Field label="YAML">
+        <textarea className="input code" rows={10} value={text} placeholder={YAML_EXAMPLES[type]} spellCheck={false}
+          onChange={event => setText(event.target.value)}
+          onBlur={() => !error && set({ step: parsed })} />
+        {error && <span className="issue pre">{error}</span>}
+      </Field>
+      {type === "trigger" && <p className="muted small">{t("Het trigger-id vult Flowey zelf in, tenzij je hier een id opgeeft.")}</p>}
     </>
   );
 }

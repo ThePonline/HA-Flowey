@@ -48,6 +48,9 @@ export function duplicateFlow(flow: FlowRecord, name: string): FlowRecord {
     ...newFlow(name),
     enabled: false,
     mode: flow.mode,
+    // A copy gets its own automation id; options and description come along.
+    description: flow.description,
+    ha_extra: flow.ha_extra,
     graph: {
       nodes: flow.graph.nodes.map(node => ({ ...node, data: copyNodeData(node.type, node.data) })) as FlowNode[],
       edges: flow.graph.edges.map(edge => ({ ...edge })),

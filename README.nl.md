@@ -87,6 +87,7 @@ Elke flow wordt opgeslagen als **gewone Home Assistant-automation** in `automati
 | Webhook ontvangen (bijv. vanuit Homey) | Timer loopt | Timer (starten, stoppen, pauzeren) |
 | Timer afgelopen | | Herhaal (x keer, zolang/totdat; uitgangen *herhaal* / *klaar*) |
 | | | Afstandsbediening (geleerde infrarood/RF-knop versturen) |
+| Eigen YAML | Eigen YAML | Eigen YAML (voor alles zonder eigen kaart) |
 
 Regels op het canvas:
 - Meerdere lijnen uit één uitgang lopen **parallel**.
@@ -141,6 +142,16 @@ Met de ALS-kaart **Webhook ontvangen** start Homey (of een andere dienst) een fl
 3. Meegestuurde gegevens gebruik je verderop met `{{ trigger.json.naam }}`.
 
 Standaard werkt het adres alleen vanuit je eigen netwerk (Homey Pro). Voor Homey Cloud zet je dat uit en gebruik je het externe adres van Home Assistant (bijv. Nabu Casa). Het webhook-ID werkt als wachtwoord.
+
+## Bestaande automations omzetten
+
+Heb je al automatiseringen in Home Assistant, dan haal je ze met **📥 Bestaande automations omzetten naar Flowey** in het overzicht naar Flowey:
+
+1. Flowey scant alle automatiseringen en scripts die nog niet in Flowey staan, en laat per automatisering zien of hij **volledig**, **gedeeltelijk** of **alleen te tonen** is (bijv. een automatisering in een YAML-package zonder id).
+2. Kies per automatisering: **Omzetten naar Flowey**, **Tonen in overzicht** of **Niet tonen**. Scripts kun je tonen en vanuit het overzicht starten.
+3. Klik **Toepassen**.
+
+Een omgezette flow houdt zijn **naam, id en entity_id**: dashboards, scripts en traces blijven werken. Onderdelen waarvoor Flowey geen kaart heeft, worden een **YAML-kaart** (*Eigen YAML*), zodat er niets verloren gaat. Commentaar en opmaak in de YAML verdwijnen; het origineel wordt bewaard en met **↩** op de flow zet je het precies terug.
 
 ## Afstandsbediening (Broadlink, bijv. RM4 mini)
 

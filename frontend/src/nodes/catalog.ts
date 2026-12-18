@@ -32,6 +32,7 @@ export const CATALOG: { title: string; type: NodeType; items: CatalogItem[] }[] 
       { key: "t-weather", type: "trigger", kind: "weather", icon: "🌦️", title: "Weer", hint: "Het gaat regenen, wordt warm, waait hard…", defaults: { measure: "condition" } },
       { key: "t-presence", type: "trigger", kind: "presence", icon: "🏠", title: "Aanwezigheid", hint: "Iemand komt thuis of vertrekt", defaults: { event: "arrive", zone: "zone.home" } },
       { key: "t-timer", type: "trigger", kind: "timer_finished", icon: "⏲️", title: "Timer afgelopen", hint: "Een timer is klaar met aftellen", defaults: {} },
+      { key: "t-yaml", type: "trigger", kind: "yaml", icon: "🧾", title: "Eigen YAML", hint: "Een trigger in Home Assistant-YAML", defaults: { step: { trigger: "state", entity_id: "" } } },
       { key: "t-webhook", type: "trigger", kind: "webhook", icon: "📨", title: "Webhook ontvangen", hint: "Homey of een andere dienst start deze flow", defaults: () => ({ webhook_id: newWebhookId(), methods: ["POST", "PUT"], local_only: true }) },
     ],
   },
@@ -46,6 +47,7 @@ export const CATALOG: { title: string; type: NodeType; items: CatalogItem[] }[] 
       { key: "c-sun", type: "condition", kind: "sun", icon: "🌇", title: "Zon", hint: "Na zonsondergang / voor zonsopkomst", defaults: { after: "sunset" } },
       { key: "c-weather", type: "condition", kind: "weather", icon: "🌦️", title: "Weer", hint: "Het regent, het is kouder dan…", defaults: { measure: "condition" } },
       { key: "c-timer", type: "condition", kind: "timer", icon: "⏲️", title: "Timer loopt", hint: "Een timer telt (niet) af", defaults: { check: "running" } },
+      { key: "c-yaml", type: "condition", kind: "yaml", icon: "🧾", title: "Eigen YAML", hint: "Een voorwaarde in Home Assistant-YAML", defaults: { step: { condition: "template", value_template: "{{ true }}" } } },
       { key: "c-presence", type: "condition", kind: "presence", icon: "🏠", title: "Aanwezigheid", hint: "Iemand thuis, niemand thuis, …", defaults: { check: "someone", zone: "zone.home" } },
     ],
   },
@@ -62,6 +64,7 @@ export const CATALOG: { title: string; type: NodeType; items: CatalogItem[] }[] 
       { key: "a-delay", type: "action", kind: "delay", icon: "⏳", title: "Wachten", hint: "Pauzeer de flow", defaults: { minutes: 1 } },
       { key: "a-timer", type: "action", kind: "timer", icon: "⏲️", title: "Timer", hint: "Start, stop of pauzeer een timer (overleeft een herstart)", defaults: { action: "start" } },
       { key: "a-repeat", type: "action", kind: "repeat", icon: "🔂", title: "Herhaal", hint: "Herhaal kaarten x keer, of zolang/totdat iets geldt", defaults: { mode: "count", count: 3 } },
+      { key: "a-yaml", type: "action", kind: "yaml", icon: "🧾", title: "Eigen YAML", hint: "Een actie in Home Assistant-YAML", defaults: { step: { action: "" } } },
       { key: "a-wait", type: "action", kind: "wait", icon: "⏱️", title: "Wacht tot…", hint: "Wacht tot er iets gebeurt, eventueel met een maximum", defaults: { trigger: { kind: "state" } } },
     ],
   },
@@ -145,8 +148,27 @@ export interface NodeText {
  * Texts for a canvas card. For device cards `deviceLabel` is the localized HA label
  * (loaded asynchronously, see useCardLabel).
  */
+/** Short text for a YAML step: its alias, or what kind of step it is ("choose", "scene.turn_on", …). */
+export function yamlSummary(step: unknown): string {
+  if (typeof step === "string") return step.length > 60 ? `${step.slice(0, 57)}…` : step;
+  if (!step || typeof step !== "object" || Array.isArray(step)) return "…";
+  const value = step as Record<string, any>;
+  if (typeof value.alias === "string") return value.alias;
+  const kind = value.trigger ?? value.platform ?? value.condition ?? value.action ?? value.service;
+  if (typeof kind === "string" && kind) {
+    // e.g. "trigger: beweging" for a `condition: trigger` from a converted choose.
+    const detail = value.event_type ?? value.entity_id ?? value.value_template ?? (kind === "trigger" ? value.id : undefined);
+    return detail && typeof detail === "string" ? `${kind}: ${detail.length > 40 ? `${detail.slice(0, 37)}…` : detail}` : kind;
+  }
+  // Steps like `event: x`, `scene: scene.y` or `stop: reason`.
+  const [first] = Object.keys(value);
+  if (!first) return "…";
+  return typeof value[first] === "string" ? `${first}: ${value[first]}` : first;
+}
+
 export function describeNode(hass: Hass, node: FlowNode, t: Translate, deviceLabel?: string): NodeText {
   const data = node.data as any;
+  if (data.kind === "yaml") return { subject: "YAML", text: yamlSummary(data.step) };
   if (data.kind === "device") {
     const device = data.device_id ? hass.devices?.[data.device_id] : undefined;
     if (!device) return { text: t("Kies een apparaat…") };
