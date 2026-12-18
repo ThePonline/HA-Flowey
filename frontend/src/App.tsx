@@ -30,6 +30,7 @@ import { RemotesPage } from "./remotes/RemotesPage";
 import { ImportPage } from "./import/ImportPage";
 import { ExternalSections } from "./overview/ExternalSections";
 import { restoreOriginal, scriptEntities, unmanagedAutomations } from "./importAutomations";
+import { flowArea, groupByRoom, NO_AREA, withChosenArea } from "./overview/rooms";
 
 export function App({ narrow }: { narrow: boolean }) {
   const hass = useHass();
@@ -82,6 +83,11 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
   const [shown, setShown] = useState<string[]>([]);
   const [scanned, setScanned] = useState<string[] | null>(null);
   const [runs, setRuns] = useState<Record<string, TraceSummary>>({});
+  /** Rooms chosen by dragging; flows without an entry follow the rooms of their devices. */
+  const [flowAreas, setFlowAreas] = useState<Record<string, string>>({});
+  /** Flow being dragged and the room it is held over. */
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [dropArea, setDropArea] = useState<string | null>(null);
 
   // Last run per flow; refreshed regularly while the overview is open.
   useEffect(() => {
@@ -98,6 +104,7 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
       setFlows(list.sort((a, b) => a.name.localeCompare(b.name)));
       setShown(settings.shown_entities ?? []);
       setScanned(settings.scanned_entities ?? []);
+      setFlowAreas(settings.flow_areas ?? {});
       setError("");
       const configs = await Promise.all(
         list.map(async flow => [flow.id, flow.config_hash === null ? null : await getAutomationConfig(hass, flowAutomationId(flow))] as const),
@@ -209,6 +216,24 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
       toast(root.current, t("Wijzigen mislukt: {error}", { error: errorMessage(err) })));
   };
 
+  /** Moves a flow to a room (dragged onto it, or picked in the list on touch screens). */
+  const moveToRoom = async (flowId: string, area: string) => {
+    const flow = flows?.find(f => f.id === flowId);
+    if (!flow) return;
+    const previous = flowAreas;
+    const next = withChosenArea(hass, flow, previous, area);
+    setFlowAreas(next);
+    try {
+      await saveSettings(hass, { flow_areas: next });
+    } catch (err) {
+      setFlowAreas(previous);
+      toast(root.current, t("Wijzigen mislukt: {error}", { error: errorMessage(err) }));
+    }
+  };
+
+  const rooms = groupByRoom(hass, flows ?? [], flowAreas, t("Overig"), dragging !== null);
+  const roomOptions = groupByRoom(hass, [], flowAreas, t("Overig"), true);
+
   // Automations and scripts in HA that the last scan did not see yet.
   const newExternal = flows && scanned
     ? [...unmanagedAutomations(hass, flows), ...scriptEntities(hass)].filter(state => !scanned.includes(state.entity_id)).length
@@ -270,12 +295,43 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
         </div>
       )}
 
+      {rooms.map(room => (
+      <section key={room.area || "none"} className={`room-section${dropArea === room.area ? " drop-target" : ""}`}
+        onDragOver={event => {
+          if (dragging === null) return;
+          event.preventDefault();
+          if (dropArea !== room.area) setDropArea(room.area);
+        }}
+        onDrop={event => {
+          event.preventDefault();
+          const id = dragging;
+          setDragging(null);
+          setDropArea(null);
+          if (id !== null) void moveToRoom(id, room.area);
+        }}>
+      <h2 className="room-head">
+        {room.area === NO_AREA ? "📦" : "📍"} {room.name}
+        <span className="muted small"> · {t("{count} flows", { count: room.flows.length })}</span>
+      </h2>
+      {room.flows.length === 0 && <div className="room-empty muted">{t("Sleep een flow hierheen")}</div>}
       <div className="flow-grid">
-        {flows?.map(flow => {
+        {room.flows.map(flow => {
           const status = flowStatus(hass, flow, flow.config_hash === null ? null : remote[flow.id]);
           const triggers = flow.graph.nodes.filter(node => node.type === "trigger");
           return (
-            <article key={flow.id} className="flow-tile" onClick={() => setEditing(flow)}>
+            <article key={flow.id} className={`flow-tile${dragging === flow.id ? " dragging" : ""}`}
+              draggable
+              onDragStart={event => {
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", flow.id);
+                // Changing the page inside dragstart can cancel the drag in Chrome; do it a tick later.
+                setTimeout(() => setDragging(flow.id), 0);
+              }}
+              onDragEnd={() => {
+                setDragging(null);
+                setDropArea(null);
+              }}
+              onClick={() => setEditing(flow)}>
               <div className="flow-tile-head">
                 <h2>{flow.name}</h2>
                 <span className={`badge status-${status}`}>{t(STATUS_LABELS[status])}</span>
@@ -306,11 +362,18 @@ function FlowsPage({ narrow }: { narrow: boolean }) {
                   <button type="button" className="icon-btn" title={t("Oorspronkelijke automation terugzetten")} onClick={() => void restore(flow)}>↩</button>
                 )}
                 <button type="button" className="icon-btn danger" title={t("Verwijderen")} onClick={() => remove(flow)}>🗑</button>
+                {/* Dragging does not work on touch screens: pick the room from a list instead. */}
+                <select className="input room-select" title={t("Ruimte")} value={flowArea(hass, flow, flowAreas)}
+                  onChange={event => void moveToRoom(flow.id, event.target.value)}>
+                  {roomOptions.map(option => <option key={option.area || "none"} value={option.area}>{option.name}</option>)}
+                </select>
               </div>
             </article>
           );
         })}
       </div>
+      </section>
+      ))}
 
       {flows && (
         <ExternalSections flows={flows} shown={shown} runs={runs}

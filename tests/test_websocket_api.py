@@ -125,6 +125,24 @@ async def test_save_keeps_converted_automation_fields(hass: HomeAssistant, hass_
     assert saved["imported"]["config"] == original
 
 
+async def test_settings_store_flow_areas(hass: HomeAssistant, hass_ws_client: Any) -> None:
+    client = await hass_ws_client(hass)
+    areas = {"flowey_1": "bijkeuken", "flowey_2": ""}
+    await client.send_json_auto_id({"type": "ha_flow_builder/settings/set", "settings": {"flow_areas": areas}})
+    settings = (await client.receive_json())["result"]["settings"]
+    assert settings["flow_areas"] == areas
+    assert settings["language"] == "auto"
+
+    # The map is replaced as a whole (the panel sends all choices every time).
+    await client.send_json_auto_id(
+        {"type": "ha_flow_builder/settings/set", "settings": {"flow_areas": {"flowey_2": ""}}}
+    )
+    assert (await client.receive_json())["result"]["settings"]["flow_areas"] == {"flowey_2": ""}
+
+    await client.send_json_auto_id({"type": "ha_flow_builder/settings/set", "settings": {"flow_areas": ["x"]}})
+    assert (await client.receive_json())["success"] is False
+
+
 async def test_settings_keep_shown_entities(hass: HomeAssistant, hass_ws_client: Any) -> None:
     client = await hass_ws_client(hass)
     await client.send_json_auto_id(
